@@ -1,0 +1,5 @@
+# Independent git clones — not tracked as submodules
+engine/
+shorebird/
+updater/
+.DS_Store
