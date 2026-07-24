@@ -1,0 +1,9 @@
+export 'src/artifact.dart';
+export 'src/cli.dart';
+export 'src/compare.dart';
+export 'src/extractor.dart';
+export 'src/extractors/build_meta.dart';
+export 'src/extractors/platform_channels.dart';
+export 'src/extractors/plugin_registrant.dart';
+export 'src/fingerprint.dart';
+export 'src/hashing.dart';

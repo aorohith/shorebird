@@ -1,0 +1,27 @@
+[package]
+name = "ota_patch_tool"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "ota_patch_tool"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ota_patch_tool"
+path = "src/main.rs"
+
+[dependencies]
+bidiff = "1.0.0"
+bipatch = "1.0.0"
+# Shorebird pins `zstandard`; comde 0.3.1 has no feature named "zstd"
+# (its feature map is default/xz/snappy/deflate/zstandard/brotli).
+comde = { version = "0.3.0", default-features = false, features = ["zstandard"] }
+pipe = "0.4.0"
+sha2 = "0.10"
+hex = "0.4.3"
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+
+[dev-dependencies]
+tempfile = "3"
