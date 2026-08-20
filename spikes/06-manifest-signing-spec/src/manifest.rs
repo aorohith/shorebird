@@ -110,10 +110,20 @@ impl Manifest {
     }
 
     /// Server-side normalization (ambiguity #1: "signer normalizes at construction
-    /// time"). Sorts and de-duplicates `blacklist`. Deliberately **not** called by
-    /// the verifier.
+    /// time"). Sorts and de-duplicates `blacklist` and NFC-normalizes every string
+    /// so the envelope that goes on the wire is byte-identical to what was signed.
+    /// Deliberately **not** called by the verifier.
     pub fn normalized(&self) -> Manifest {
-        let mut normalized = self.clone();
+        use unicode_normalization::UnicodeNormalization;
+        let nfc = |s: &String| s.nfc().collect::<String>();
+
+        let mut normalized = Manifest {
+            base_hash: nfc(&self.base_hash),
+            hash_patch: nfc(&self.hash_patch),
+            hash_result: nfc(&self.hash_result),
+            expires_at: nfc(&self.expires_at),
+            ..self.clone()
+        };
         normalized.blacklist.sort_unstable();
         normalized.blacklist.dedup();
         normalized
@@ -183,6 +193,13 @@ mod tests {
     }
 
     #[test]
+    fn normalized_composes_strings_to_nfc() {
+        let mut m = sample();
+        m.base_hash = "sha256:cafe\u{0301}".to_string();
+        assert_eq!(m.normalized().base_hash, "sha256:caf\u{00e9}");
+    }
+
+    #[test]
     fn rejects_non_z_timestamp_forms() {
         for bad in [
             "2026-12-31T23:59:59+00:00",
@@ -219,7 +236,9 @@ mod tests {
     fn deserialization_rejects_missing_blacklist() {
         let json = r#"{"manifest_seq":42,"patch_number":7,"base_hash":"a","hash_patch":"b",
             "hash_result":"c","expires_at":"2026-12-31T23:59:59Z","rollback":false}"#;
-        let err = serde_json::from_str::<Manifest>(json).unwrap_err().to_string();
+        let err = serde_json::from_str::<Manifest>(json)
+            .unwrap_err()
+            .to_string();
         assert!(err.contains("blacklist"), "unexpected error: {err}");
     }
 
@@ -230,7 +249,9 @@ mod tests {
         let json = r#"{"manifest_seq":42,"patch_number":7,"base_hash":"a","hash_patch":"b",
             "hash_result":"c","expires_at":"2026-12-31T23:59:59Z","rollback":false,
             "blacklist":[],"extra":"smuggled"}"#;
-        let err = serde_json::from_str::<Manifest>(json).unwrap_err().to_string();
+        let err = serde_json::from_str::<Manifest>(json)
+            .unwrap_err()
+            .to_string();
         assert!(err.contains("extra"), "unexpected error: {err}");
     }
 }

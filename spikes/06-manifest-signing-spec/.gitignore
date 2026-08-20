@@ -1,0 +1,7 @@
+# Never commit secret key material.
+*.key
+artifacts/*.key
+artifacts/
+
+# Rust build output.
+/target

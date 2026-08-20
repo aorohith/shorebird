@@ -39,10 +39,7 @@ pub enum VerifyError {
     SignatureInvalid,
 
     #[error("manifest expired at {expires_at} (now {now})")]
-    Expired {
-        expires_at: String,
-        now: String,
-    },
+    Expired { expires_at: String, now: String },
 
     #[error("manifest_seq {seq} is not newer than the last seen sequence {last_seen} (replay)")]
     ReplayedSequence { seq: u64, last_seen: u64 },
@@ -170,9 +167,10 @@ mod tests {
         let now = Utc::now();
         assert!(matches!(
             verify_manifest_at(&envelope, &key, now),
-            Err(VerifyError::SignatureEncoding(
-                EncodingError::WrongLength { expected: 64, .. }
-            ))
+            Err(VerifyError::SignatureEncoding(EncodingError::WrongLength {
+                expected: 64,
+                ..
+            }))
         ));
     }
 

@@ -97,13 +97,11 @@ mod tests {
 
     #[test]
     fn rejects_standard_base64_alphabet() {
-        // 0xfb 0xff encodes to "+/" in standard base64 and "-_" in base64url.
+        // The bytes fb ff 00 encode as "+/8A" in standard base64 and "-_8A" in
+        // base64url; only the latter is accepted.
+        assert_eq!(b64url_decode("-_8A").unwrap(), vec![0xfb, 0xff, 0x00]);
         assert!(matches!(
-            b64url_decode("-_"),
-            Ok(_) // base64url spelling is fine
-        ));
-        assert!(matches!(
-            b64url_decode("+/"),
+            b64url_decode("+/8A"),
             Err(EncodingError::StandardAlphabet { .. })
         ));
     }

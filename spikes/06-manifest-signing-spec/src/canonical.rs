@@ -228,7 +228,10 @@ mod tests {
             canonical_bytes(&precomposed).unwrap()
         );
         let text = String::from_utf8(canonical_bytes(&decomposed).unwrap()).unwrap();
-        assert!(text.contains("sha256:caf\u{00e9}"), "expected NFC output: {text}");
+        assert!(
+            text.contains("sha256:caf\u{00e9}"),
+            "expected NFC output: {text}"
+        );
     }
 
     #[test]
@@ -238,8 +241,14 @@ mod tests {
         m.patch_number = 0;
         m.blacklist = vec![0, u64::MAX];
         let text = String::from_utf8(canonical_bytes(&m).unwrap()).unwrap();
-        assert!(text.contains(r#""manifest_seq":18446744073709551615"#), "{text}");
+        assert!(
+            text.contains(r#""manifest_seq":18446744073709551615"#),
+            "{text}"
+        );
         assert!(text.contains(r#""patch_number":0"#), "{text}");
-        assert!(text.contains(r#""blacklist":[0,18446744073709551615]"#), "{text}");
+        assert!(
+            text.contains(r#""blacklist":[0,18446744073709551615]"#),
+            "{text}"
+        );
     }
 }

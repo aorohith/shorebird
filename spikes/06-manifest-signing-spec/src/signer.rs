@@ -119,7 +119,9 @@ mod tests {
         m.expires_at = "2026-12-31T23:59:59+00:00".to_string();
         assert!(matches!(
             sign_manifest(&m, &test_signing_key()),
-            Err(SignError::Invalid(ValidationError::ExpiresAtMalformed { .. }))
+            Err(SignError::Invalid(
+                ValidationError::ExpiresAtMalformed { .. }
+            ))
         ));
     }
 

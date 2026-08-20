@@ -1,0 +1,1 @@
+{"base_hash":"sha256:35eba9ff19c22649fddc46889c2cabee366e100a52c4eca6b79df9a20228fbe8","blacklist":[3,5],"expires_at":"2026-12-31T23:59:59Z","hash_patch":"sha256:3a3b7d4bee5e745b9490aea7772f3f73c62b186d163f532f8d294cd0c86dcdc2","hash_result":"sha256:9a03e20471e29b3856ae24389c0a1cf6bc765c57267b1618f1656e67f335569d","manifest_seq":42,"patch_number":7,"rollback":false}
