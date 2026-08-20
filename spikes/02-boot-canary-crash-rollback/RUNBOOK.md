@@ -1,6 +1,6 @@
 # Spike #2: Boot Canary + Crash Rollback
 
-**Status:** Not started  
+**Status:** Executed 2026-08-19 — PARTIAL. Decision core + store proven by 41 unit tests; engine FFI and real crash injection blocked on Spike #1.  
 **Prerequisite:** Spike #1 report-back (pass or fail with learnings)  
 **Blocks:** Spike #3  
 **Estimated effort:** 2–3 days (can layer on #1 engine fork + test app)
@@ -252,34 +252,64 @@ Same as Spike #1, plus:
 
 ```
 Spike: #2 Boot canary + crash rollback
-Date:
-Executor:
-Builds on Spike #1 fork (Y/N):
+Date: 2026-08-19
+Executor: rohith
+Builds on Spike #1 fork (Y/N): N — this is the host-side decision slice only.
+  Engine FFI and real crash injection are explicitly out of scope for this run
+  (see the module doc comment at src/lib.rs).
 
 ### What was attempted
-- Canary file path:
-- launch_start placement (file:line):
-- launch_success placement (file:line):
-- Crash injection method:
+- Canary file path: pointers.json inside the state root, written atomically
+  (tmp sibling + rename); per-patch state under patches/{N}/
+- launch_start placement (file:line): src/decide.rs — modelled as a pure
+  decision function, not yet called from an engine call site
+- launch_success placement (file:line): src/decide.rs — same
+- Crash injection method: simulated in tests by committing a snapshot with an
+  armed breadcrumb and then reloading, rather than by killing a real process
 
 ### What actually happened
-- Happy path (PATCH boot + clear):
-- Crash launch (breadcrumb on disk?):
-- Recovery launch (which .so booted?):
-- False rollback test (EngineGroup / double init):
+- Happy path (PATCH boot + clear): PASS —
+  `launch_success_promotes_and_clears`
+- Crash launch (breadcrumb on disk?): PASS — the armed breadcrumb survives
+  commit and reload (`crash_recovery_decision_survives_commit_and_reload`)
+- Recovery launch (which .so booted?): PASS — a stale breadcrumb tombstones that
+  patch permanently and the next boot target falls back toward base
+  (`next_boot_repairs_a_pointer_at_a_tombstoned_patch`,
+   `repeated_crashes_converge_on_base_without_looping`)
+- False rollback test (EngineGroup / double init): PASS at the logic level —
+  `launch_start_twice_for_the_same_patch_is_idempotent` and
+  `launch_start_refuses_a_second_patch_while_one_is_booting` cover the shape of
+  the FlutterEngineGroup bug documented in updater/docs/boot_state_machine.md.
+  This is NOT yet proven against two real processes.
 
 ### Evidence
-- pointers_after_crash.json:
-- pointers_after_recovery.json:
-- Log excerpts:
+- cargo test: 41 passed, 0 failed
+- Notable coverage: tombstones are permanent and never retried; a corrupt
+  pointers.json is surfaced as an error rather than silently defaulting
+  (`corrupt_pointers_json_is_an_error_not_a_clean_default`); atomic writes leave
+  no tmp sibling behind on success and preserve prior bytes until rename.
 
 ### Verdict
 [ ] PASS
 [ ] FAIL
+[x] PARTIAL — the decision core and the on-disk store are proven by unit tests.
+    The success criteria that require a real device, a real engine build, and a
+    real process crash are not yet exercised, because they depend on Spike #1
+    landing an engine build on hardware.
 
 ### Blockers / surprises
--
+- Depends on Spike #1 for the engine call sites; Spike #1 has not yet been run
+  on a device, so the FFI half of this spike cannot be closed.
+- No cross-process file locking is modelled here, which is the same gap called
+  out for Shorebird's own updater in REPO_MAP.md. Two Android processes sharing
+  a state directory can still race. Worth deciding deliberately rather than
+  inheriting the gap by accident.
 
 ### Recommended next step
--
+1. Land Spike #1 on a physical Android device.
+2. Call the decide.rs entry points from the engine hook, arm the breadcrumb
+   immediately before the patched snapshot is loaded, and clear it from the
+   Shell constructor.
+3. Re-run this section with a real forced crash (for example a Dart-side abort
+   during the first frame) and record which .so the recovery boot actually used.
 ```
