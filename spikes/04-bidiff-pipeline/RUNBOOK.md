@@ -1,6 +1,6 @@
 # Spike #4: Binary-Diff Pipeline
 
-**Status:** Executed 2026-08-19 — PASS, all criteria including criterion 3. Results in [RESULTS.md](RESULTS.md)  
+**Status:** Executed 2026-08-20 — PASS, all criteria. Patch-size scaling measured: 0.23% for a literal change, ~22% for real code. See [RESULTS.md](RESULTS.md)  
 **Prerequisite:** None (parallel with Phase 0)  
 **Blocks:** Nothing  
 **Estimated effort:** 0.5–1 day
@@ -239,18 +239,44 @@ Executor: rohith
 All five success criteria are now met, including criterion 3, which was deferred
 in the original RESULTS.md write-up pending Spike #1 artifacts.
 
+### Patch size vs. size of the change (added 2026-08-20)
+Measured with `tool/measure_patch_sizes.sh`, which builds four release variants
+of the Spike #1 test app and diffs each against base:
+
+  tiny     one string literal            6,430 b     0.2281%
+  feature  12 screens, state and logic   775,500 b   22.3207%
+  large    120 screens, state and logic  841,657 b   22.5253%
+
+All three round-tripped byte-for-byte.
+
+Patch size is not proportional to how much Dart changed. Ten times more new code
+moved the ratio by two tenths of a point. Nearly the whole cost is paid on the
+first real code change, because adding code shifts offsets throughout the AOT
+snapshot and bidiff can no longer match the unchanged regions.
+
+Plan on roughly 20-25% of snapshot size for any patch that adds code. Sub-1%
+patches are the special case, not the norm.
+
 ### Blockers / surprises
 - Rust toolchain was not on PATH at the start of this session (~/.cargo/bin was
   empty despite ~/.rustup existing). Reinstalled via rustup before running.
-- The two Spike #1 .so files are byte-identical in length, so the 0.23% ratio
-  reflects a small Dart-level code change, which is the realistic patch shape.
-  A larger feature change will produce a larger ratio; treat 0.23% as a floor,
-  not as a typical value.
+- The original 0.23% figure was a floor, not a typical value, and the scaling
+  measurement above corrects it. Anyone quoting 0.23% as a download size would
+  be off by two orders of magnitude.
+- The scaling measurement was wrong on its first run and looked fine. The
+  generated screens were only reachable through `generatedScreens.length`, so
+  AOT tree-shaking discarded them and two variants compiled byte-identically at
+  0.37% each. The script now registers each screen as a named route and fails if
+  variants that should differ do not. Treat any surprisingly small patch as a
+  measurement bug until proven otherwise.
+- Building the variants surfaced a real defect in Spike #1's harness:
+  `isDebuggable = true` on its release build type suppresses AOT compilation
+  entirely, producing an APK with no libapp.so. Recorded in that spike's runbook.
 
 ### Recommended next step
-- Re-measure the ratio against a more substantial Dart change (for example a new
-  screen plus a new dependency) so download-size planning has a realistic upper
-  bound as well as this lower one.
+- Re-measure once there is a strategy for reducing snapshot layout churn.
+  Shorebird diffs iOS patches against a stable base from `aot_tools dump_blobs`
+  rather than the raw snapshot, plausibly for this reason.
 - Wire this crate's apply path into the Spike #2 store so a patch is applied from
   a real downloaded diff rather than a pre-staged .so.
 ```

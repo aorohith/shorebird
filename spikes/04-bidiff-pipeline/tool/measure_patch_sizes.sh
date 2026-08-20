@@ -36,6 +36,41 @@ APP="$WORK/app"
 echo "Copying test app into $APP"
 rsync -a --exclude build --exclude .dart_tool "$SRC_APP/" "$APP/"
 
+# The Spike #1 app sets `isDebuggable = true` on its release build type so the
+# device harness can use `adb shell run-as`. On Flutter 3.35.4 that flag also
+# suppresses AOT compilation: `flutter build apk --release` then produces an APK
+# with libflutter.so and no libapp.so at all. Strip it from the scratch copy —
+# this measurement is about the AOT snapshot, and without the strip there is no
+# snapshot to measure. The tracked app is untouched; this edits the copy.
+python3 - "$APP/android/app/build.gradle.kts" <<'STRIP_PY'
+import re
+import sys
+
+path = sys.argv[1]
+src = open(path).read()
+out = re.sub(r'^[ \t]*isDebuggable\s*=\s*true[ \t]*\n', '', src, flags=re.M)
+if out == src:
+    print('note: no active isDebuggable line to strip')
+else:
+    open(path, 'w').write(out)
+    print('stripped isDebuggable from the scratch copy')
+STRIP_PY
+
+# Optionally pin the scratch copy to a Gradle distribution that is already in
+# the local wrapper cache. Gradle's own downloader cannot always reach
+# services.gradle.org from a sandboxed shell, and this measurement does not
+# care which Gradle builds the APK — only that all four variants use the same
+# one. The tracked Spike #1 app is never touched, since this edits the copy.
+if [ -n "${GRADLE_VERSION_OVERRIDE:-}" ]; then
+  WRAPPER_PROPS="$APP/android/gradle/wrapper/gradle-wrapper.properties"
+  echo "Pinning scratch copy to Gradle $GRADLE_VERSION_OVERRIDE"
+  sed -i.bak -E \
+    "s|gradle-[0-9.]+-all\\.zip|gradle-${GRADLE_VERSION_OVERRIDE}-all.zip|" \
+    "$WRAPPER_PROPS"
+  rm -f "$WRAPPER_PROPS.bak"
+  grep distributionUrl "$WRAPPER_PROPS"
+fi
+
 write_marker() {
   cat > "$APP/lib/build_marker.dart" <<EOF
 /// Rewritten by measure_patch_sizes.sh. See that script for why.
@@ -111,23 +146,36 @@ EOF
     echo "];"
   } > "$file"
 
-  # Reference the generated library from main so tree-shaking keeps it.
-  python3 - "$APP/lib/main.dart" <<'PY'
+  # Wire the generated screens into the app's route table.
+  #
+  # Merely importing the library, or referencing only `generatedScreens.length`,
+  # is not enough: Dart's AOT compiler tree-shakes widget classes that nothing
+  # can reach, so the 12-screen and 120-screen variants compiled to byte-
+  # identical snapshots on the first attempt. Registering each builder as a
+  # named route makes them genuinely reachable and keeps them in the snapshot.
+  python3 - "$APP/lib/main.dart" <<'ROUTES_PY'
 import sys
+
 path = sys.argv[1]
 src = open(path).read()
+
 imp = "import 'package:snapshot_redirect_test/generated_feature.dart';\n"
 if imp not in src:
     marker = "import 'package:snapshot_redirect_test/build_marker.dart';\n"
     src = src.replace(marker, marker + imp)
-hook = "  print('\$kMarkerLogPrefix\$kBuildId');"
-if 'generatedScreens.length' not in src:
-    src = src.replace(
-        hook,
-        hook + "\n  // ignore: avoid_print\n  print('generated screens: '\n      '\${generatedScreens.length}');",
-    )
+
+home = "      home: const _MarkerPage(),\n"
+routes = (
+    "      routes: <String, WidgetBuilder>{\n"
+    "        for (int i = 0; i < generatedScreens.length; i++)\n"
+    "          '/generated/$i': generatedScreens[i],\n"
+    "      },\n"
+)
+if 'generatedScreens' not in src.split(imp, 1)[-1] or 'routes:' not in src:
+    src = src.replace(home, home + routes)
+
 open(path, 'w').write(src)
-PY
+ROUTES_PY
 }
 
 reset_main() {
@@ -143,10 +191,41 @@ build_variant() { # build_variant <name> <marker> <screen-count>
   reset_main
   write_marker "$marker"
   write_feature "$screens"
-  (cd "$APP" && "$FLUTTER" build apk --release --target-platform android-arm64 >/dev/null)
-  local apk="$APP/build/app/outputs/flutter-apk/app-release.apk"
+  # The Spike #1 app deliberately sets isDebuggable on its release build type so
+  # the device harness can use `adb shell run-as`. That is an Android manifest
+  # flag, not a Flutter build mode — the APK still carries an AOT libapp.so —
+  # but it does confuse `flutter build apk`, which reports failure after Gradle
+  # has already written the APK to the standard AGP output directory. So the
+  # exit status is ignored and the APK is located by searching for it.
+  (cd "$APP" && "$FLUTTER" build apk --release \
+      --target-platform android-arm64 >/dev/null 2>&1) || true
+  local apk
+  apk="$(find "$APP/build" -path '*/release/*' -name 'app-release.apk' \
+      -print -quit 2>/dev/null || true)"
+  if [ -z "$apk" ] || [ ! -f "$apk" ]; then
+    echo "error: no release APK produced for variant $name" >&2
+    exit 1
+  fi
   local dest="$OUT/libapp_$name.so"
-  unzip -p "$apk" "lib/$ABI/libapp.so" > "$dest"
+  # Locate libapp.so by searching the archive rather than assuming an ABI
+  # directory, so a change in target platform does not silently produce an
+  # empty file that then "diffs" to nothing.
+  local member
+  # `|| true` matters: without it, set -e aborts the whole script on the grep's
+  # non-zero exit when there is no match, and the diagnostic below never runs.
+  member="$(unzip -Z1 "$apk" | grep -E "^lib/[^/]+/libapp\\.so$" | head -1 || true)"
+  if [ -z "$member" ]; then
+    echo "error: $apk contains no libapp.so — is this a release build?" >&2
+    echo "       archive contents under lib/:" >&2
+    unzip -Z1 "$apk" | grep '^lib/' | head -20 >&2
+    exit 1
+  fi
+  echo "  extracting $member from $(basename "$apk")"
+  unzip -p "$apk" "$member" > "$dest"
+  if [ ! -s "$dest" ]; then
+    echo "error: extracted an empty $dest" >&2
+    exit 1
+  fi
   echo "  -> $dest ($(wc -c < "$dest" | tr -d ' ') bytes)"
 }
 
@@ -154,6 +233,26 @@ build_variant base    BASE  0
 build_variant tiny    PATCH 0
 build_variant feature PATCH 12
 build_variant large   PATCH 120
+
+# A variant that is byte-identical to base means the change did not reach the
+# snapshot, and every ratio below it would be measuring nothing.
+for variant in tiny feature large; do
+  if cmp -s "$OUT/libapp_base.so" "$OUT/libapp_$variant.so"; then
+    echo "error: libapp_$variant.so is identical to base — the change did not" >&2
+    echo "       reach the Dart snapshot, so the measurement is meaningless." >&2
+    exit 1
+  fi
+done
+
+# Distinct variants must also differ from each other. When they did not, the
+# cause was tree-shaking removing the generated screens, and the resulting table
+# looked plausible while measuring the same delta three times.
+if cmp -s "$OUT/libapp_feature.so" "$OUT/libapp_large.so"; then
+  echo "error: the feature and large snapshots are identical, so the generated" >&2
+  echo "       screens are being tree-shaken out. Check that main.dart really" >&2
+  echo "       reaches them." >&2
+  exit 1
+fi
 
 echo
 echo "=============================================================="

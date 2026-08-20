@@ -65,6 +65,48 @@ A 2.8 MB Flutter release snapshot with a small Dart-level change diffs to 6.4 KB
 as a floor rather than a typical value — a larger feature change will produce a larger patch,
 and download-size planning needs that upper bound measured too.
 
+## How patch size scales with the size of the change (2026-08-20)
+
+The 0.23% figure above comes from changing a single string literal. That is the floor, and
+planning download sizes on it would be badly wrong. `tool/measure_patch_sizes.sh` builds four
+release variants of the Spike #1 test app and diffs each against the base:
+
+| variant | what changed | base bytes | new bytes | patch bytes | patch % |
+|---|---|---:|---:|---:|---:|
+| `tiny` | one string literal | 2,818,992 | 2,818,992 | 6,430 | 0.2281% |
+| `feature` | 12 screens with state and logic | 2,818,992 | 3,474,352 | 775,500 | 22.3207% |
+| `large` | 120 screens with state and logic | 2,818,992 | 3,736,496 | 841,657 | 22.5253% |
+
+All three round-tripped byte-for-byte.
+
+**The shape of this is the finding, not the individual numbers.** Patch size is not
+proportional to how much Dart changed. Going from 12 screens to 120 — ten times the new code,
+and 262 KB more snapshot — moved the patch ratio by two tenths of a percentage point, from
+22.32% to 22.53%. Almost the entire cost is paid on the *first* real code change, because
+adding code shifts offsets throughout the AOT snapshot and bidiff can no longer match the
+unchanged regions.
+
+Practical consequence for download-size planning: budget roughly **20–25% of snapshot size for
+any patch that adds real code**, and treat sub-1% patches as the special case they are —
+constant-only edits that do not perturb snapshot layout. A 30 MB snapshot means a ~7 MB patch
+for a typical bug-fix release, not 70 KB.
+
+Worth revisiting once there is a way to reduce layout churn. Shorebird diffs iOS patches
+against a stable "diff base" produced by `aot_tools dump_blobs` rather than against the raw
+snapshot, which is plausibly aimed at exactly this problem.
+
+### A trap worth recording
+
+The first run of this measurement reported `feature` and `large` as byte-identical, at
+0.3708% each. The cause was tree-shaking: the generated screens were only referenced through
+`generatedScreens.length`, so Dart's AOT compiler discarded the widget classes entirely and
+both variants compiled to the same snapshot. The table looked plausible and was measuring the
+same trivial delta three times.
+
+The script now registers every generated screen as a named route so the compiler must keep
+them, and fails outright if two variants that should differ come out identical. Any future
+"patches are surprisingly small" result deserves the same suspicion.
+
 ## Reproduce
 
 ```bash

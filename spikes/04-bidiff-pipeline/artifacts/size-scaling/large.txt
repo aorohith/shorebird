@@ -1,0 +1,7 @@
+older:     2818992 bytes
+newer:     3736496 bytes
+patch:     841657 bytes (22.5253% of newer)
+zstd magic: OK
+sha256 newer:    de00a0f47c2627c31345577cabcbaef502d733b00b2739a801b3007368049c72
+sha256 restored: de00a0f47c2627c31345577cabcbaef502d733b00b2739a801b3007368049c72
+roundtrip: MATCH

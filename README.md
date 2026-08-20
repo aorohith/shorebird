@@ -38,9 +38,10 @@ cd spikes && ./run_all_tests.sh
 
 Two results worth knowing without reading further:
 
-- **Binary diffing works and is cheap.** A 2.8 MB Flutter release snapshot with a small Dart
-  change ships as a 6.4 KB patch that rebuilds byte-for-byte — and the pipeline produces
-  output identical to Shorebird's own reference vector.
+- **Binary diffing works, and costs more than you would guess.** The pipeline produces output
+  identical to Shorebird's own reference vector and always rebuilds byte-for-byte. But a patch
+  that adds real code runs about 20–25% of snapshot size, not the 0.2% a constant-only edit
+  suggests — adding code shifts offsets throughout the AOT snapshot. Budget accordingly.
 - **The signing spec is genuinely a spec.** A Rust signer and an independently written Dart
   verifier, using different crypto libraries, agree on the same golden vectors.
 
