@@ -217,6 +217,17 @@ mod tests {
         assert_eq!(report.newer_size, 12);
     }
 
+    /// Empty → empty is the extreme identical-files case from the runbook.
+    /// Still produces a valid zstd-framed patch that restores to zero bytes.
+    #[test]
+    fn empty_files_roundtrip() {
+        let report = verify_roundtrip_bytes(Vec::new(), Vec::new()).unwrap();
+        assert!(report.zstd_magic_ok);
+        assert!(report.matches());
+        assert_eq!(report.newer_size, 0);
+        assert!(report.patch_size > 0, "empty diff still needs a zstd frame");
+    }
+
     /// Identical inputs still produce a non-empty patch: bidiff emits its
     /// 8-byte header plus a single "copy everything" control record, and the
     /// zstd frame adds its own header/checksum on top.

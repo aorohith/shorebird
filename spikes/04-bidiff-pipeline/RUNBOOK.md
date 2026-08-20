@@ -1,6 +1,6 @@
 # Spike #4: Binary-Diff Pipeline
 
-**Status:** Executed 2026-07-24 — PASS (criterion 3 deferred). Results in [RESULTS.md](RESULTS.md)  
+**Status:** Executed 2026-08-19 — PASS, all criteria including criterion 3. Results in [RESULTS.md](RESULTS.md)  
 **Prerequisite:** None (parallel with Phase 0)  
 **Blocks:** Nothing  
 **Estimated effort:** 0.5–1 day
@@ -203,31 +203,54 @@ No Flutter, Android, or iOS required.
 
 ```
 Spike: #4 Binary-diff pipeline
-Date:
-Executor:
+Date: 2026-08-19
+Executor: rohith
 
 ### What was attempted
-- Crate path:
-- Test inputs (synthetic / libapp.so):
+- Crate path: spikes/04-bidiff-pipeline (ota_patch_tool)
+- Test inputs: synthetic 1 MB / 16 MB pairs, Shorebird's own reference vector,
+  and the real Flutter release pair from Spike #1
+  (01-android-snapshot-redirection/artifacts/libapp_base.so vs libapp_patch.so)
 
 ### What actually happened
-- Roundtrip synthetic:
-- Roundtrip libapp (if run):
-- Patch size vs newer file size:
-- Test count / failures:
+- Roundtrip synthetic: MATCH (see RESULTS.md for the full table)
+- Roundtrip libapp: MATCH — this closes the previously deferred criterion 3
+- Patch size vs newer file size: 6,430 bytes for a 2,818,992-byte libapp.so = 0.2281%
+- Test count / failures: 6 passed, 0 failed
 
 ### Evidence
-- SHA-256 match output:
-- xxd first line of patch file:
-- cargo test output summary:
+- SHA-256 match output (real libapp pair):
+    older:     2818992 bytes
+    newer:     2818992 bytes
+    patch:     6430 bytes (0.2281% of newer)
+    zstd magic: OK
+    sha256 newer:    384791a69efb8b2ee82367210f24ad6f36a6c883bc3a7b36b3f812095d7aa6a3
+    sha256 restored: 384791a69efb8b2ee82367210f24ad6f36a6c883bc3a7b36b3f812095d7aa6a3
+    roundtrip: MATCH
+- Byte-for-byte agreement with Shorebird's own reference patch is asserted by
+  `make_patch_matches_shorebird_reference_bytes` and passes.
+- xxd first line of patch file: `28b5 2ffd 0080 a400 0060 dfb1 0000 0010`
+- cargo test output summary: `test result: ok. 6 passed; 0 failed`
 
 ### Verdict
-[ ] PASS
+[x] PASS
 [ ] FAIL
 
+All five success criteria are now met, including criterion 3, which was deferred
+in the original RESULTS.md write-up pending Spike #1 artifacts.
+
 ### Blockers / surprises
--
+- Rust toolchain was not on PATH at the start of this session (~/.cargo/bin was
+  empty despite ~/.rustup existing). Reinstalled via rustup before running.
+- The two Spike #1 .so files are byte-identical in length, so the 0.23% ratio
+  reflects a small Dart-level code change, which is the realistic patch shape.
+  A larger feature change will produce a larger ratio; treat 0.23% as a floor,
+  not as a typical value.
 
 ### Recommended next step
--
+- Re-measure the ratio against a more substantial Dart change (for example a new
+  screen plus a new dependency) so download-size planning has a realistic upper
+  bound as well as this lower one.
+- Wire this crate's apply path into the Spike #2 store so a patch is applied from
+  a real downloaded diff rather than a pre-staged .so.
 ```

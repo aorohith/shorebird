@@ -46,11 +46,24 @@ cc87ae3dcf511ac5e86da21bd5ea093d608e7aa59957340d2587ee0c5ba5aa94  artifacts/rest
 | sketch called `ZstdDecompressor::decompress(writer, reader)` | no such method; the trait exposes `copy(source, dest)` | sketch and implementation both use `copy(patch, pipe_writer)`, matching `inflate()` in `updater/library/src/updater.rs` |
 | `o[500000:504096] = b'PATCHED'*512` | 3584 bytes replacing a 4096-byte slice, shortening the file by 512 b | `(b'PATCHED'*586)[:4096]` |
 
-## Deferred
+## Real Flutter `libapp.so` pair (criterion 3 — closed 2026-08-19)
 
-Criterion 3 (roundtrip on a real `libapp_base.so` / `libapp_patch.so` pair) — Spike #1 has not
-produced those artifacts yet. Re-run `verify-roundtrip` against them when it does; the ratio on a
-real Flutter `.so` is the number that actually matters for download size.
+Criterion 3 was deferred in the original write-up because Spike #1 had not yet produced a
+base/patch `.so` pair. It now has, and the roundtrip passes:
+
+```
+older:     2818992 bytes
+newer:     2818992 bytes
+patch:     6430 bytes (0.2281% of newer)
+zstd magic: OK
+sha256 newer:    384791a69efb8b2ee82367210f24ad6f36a6c883bc3a7b36b3f812095d7aa6a3
+sha256 restored: 384791a69efb8b2ee82367210f24ad6f36a6c883bc3a7b36b3f812095d7aa6a3
+roundtrip: MATCH
+```
+
+A 2.8 MB Flutter release snapshot with a small Dart-level change diffs to 6.4 KB. Treat 0.23%
+as a floor rather than a typical value — a larger feature change will produce a larger patch,
+and download-size planning needs that upper bound measured too.
 
 ## Reproduce
 
