@@ -1,0 +1,20 @@
+name: ota_manifest
+description: >-
+  Client-side verifier for OTA update manifests: canonical JSON plus Ed25519.
+  Written against the written spec in ../RUNBOOK.md and the committed golden
+  vectors in ../tests/vectors, deliberately not against the Rust source, so
+  that agreement between the two is evidence the spec is implementable
+  independently rather than evidence that one was copied from the other.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  cryptography: ^2.7.0
+  unorm_dart: ^0.3.0
+
+dev_dependencies:
+  test: ^1.25.0
+  lints: ^4.0.0

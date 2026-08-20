@@ -5,3 +5,6 @@ artifacts/
 
 # Rust build output.
 /target
+
+# Dart client verifier build output.
+dart/.dart_tool/

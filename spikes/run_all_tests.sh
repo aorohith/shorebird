@@ -36,8 +36,11 @@ run "Spike #4  bidiff against the real libapp.so pair" \
 run "Spike #5  build-fingerprint checker (Dart)" \
     05-build-fingerprint-checker/fingerprint_checker dart test
 
-run "Spike #6  manifest + Ed25519 signing (Rust)" \
+run "Spike #6  manifest + Ed25519 signing (Rust signer)" \
     06-manifest-signing-spec cargo test
+
+run "Spike #6  independent Dart client verifier" \
+    06-manifest-signing-spec/dart dart test
 
 echo
 if [ "$fail" -eq 0 ]; then

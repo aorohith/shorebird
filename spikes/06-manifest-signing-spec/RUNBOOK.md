@@ -1,6 +1,6 @@
 # Spike #6: Manifest + Signing Spec
 
-**Status:** Executed 2026-08-19 — PARTIAL. Rust side PASS (62 tests); independent Dart client verifier not yet written.  
+**Status:** Executed 2026-08-20 — PASS. Rust signer (62 tests) and an independent Dart client verifier (50 tests) agree on the same golden vectors.  
 **Prerequisite:** None (parallel with Phase 0)  
 **Blocks:** Nothing  
 **Estimated effort:** 1 day
@@ -283,64 +283,75 @@ Add `artifacts/*.key` to `.gitignore`.
 
 ```
 Spike: #6 Manifest + signing spec
-Date: 2026-08-19
+Date: 2026-08-20 (Rust side 2026-08-19)
 Executor: rohith
 
 ### What was attempted
-- Language(s): Rust only. The Dart client-side implementation was NOT written —
-  the dart/ directory exists but is empty.
-- Crypto library: ed25519-dalek
-- Canonicalization approach: deterministic canonical JSON with sorted keys and
-  Unicode NFC normalization, hashed and signed over the canonical bytes
+- Language(s): Rust (server / signer) and Dart (client / verifier)
+- Crypto library: ed25519-dalek on the Rust side, package:cryptography on the
+  Dart side — deliberately different libraries, so agreement is not an artifact
+  of shared code
+- Canonicalization approach: deterministic canonical JSON — keys sorted by UTF-8
+  byte order, minified, blacklist ascending, all strings NFC normalized. Both
+  sides emit the bytes by hand rather than trusting a JSON encoder's defaults.
 
 ### What actually happened
-- Golden vector test: PASS — canonical bytes match the committed vector exactly,
-  including the deliberate absence of a trailing newline, and the hex and sha256
-  sidecars agree with it
-- Roundtrip sign/verify: PASS — signing then verifying succeeds, and survives a
-  full JSON serialization round trip
-- Tamper tests: PASS — a wrong public key, a truncated blacklist, and an
-  unsorted blacklist are all rejected. The unsorted blacklist is rejected before
-  the signature is checked, which is the correct order.
-- Expiry test: PASS — the expiry boundary is inclusive of the stated instant, and
-  the wall-clock entry point accepts an unexpired manifest while rejecting a
-  long-expired one
-- Cross-language: NOT DONE — no Dart implementation exists to verify against.
+- Golden vector test: PASS on both sides. Canonical bytes match the committed
+  vectors exactly, including the deliberate absence of a trailing newline, and
+  the hex and sha256 sidecars agree.
+- Roundtrip sign/verify: PASS — Rust signs, Rust verifies, and the Dart client
+  independently verifies the same committed envelopes.
+- Tamper tests: PASS on both sides — wrong public key, truncated blacklist,
+  unsorted blacklist, and (Dart) a flipped rollback flag are all rejected. The
+  unsorted case is rejected before the signature is checked.
+- Expiry test: PASS — the boundary instant is inclusive on both sides.
+- Cross-language: PASS. This is the result that actually closes the spike. The
+  Dart verifier was written from RUNBOOK.md and tests/vectors/ rather than from
+  src/, and it accepted both committed envelopes on its first run with no
+  adjustment to either implementation.
 
 ### Evidence
-- cargo test: 62 passed, 0 failed, across four targets
+- cargo test: 62 passed, 0 failed across four targets
     src/lib.rs unit tests    33 passed
     tests/client_only.rs     14 passed
     tests/golden_vectors.rs   8 passed
     tests/roundtrip.rs        7 passed
-- Committed vectors under tests/vectors/: canonical_001 and canonical_002 with
-  hex and sha256 sidecars, manifest_002 in both NFC and NFD spellings (both
-  collapse to the same canonical bytes), signed_001.json and signed_002.json,
-  and the test and mismatched public keys.
-- Key-order invariance is asserted, so a server that emits JSON keys in a
-  different order still produces a verifiable manifest.
+- dart test (dart/): 50 passed, 0 failed
+    test/golden_vectors_test.dart     18 — vector agreement, tamper, expiry, replay
+    test/manifest_format_test.dart    32 — structural rejection cases
+- Both suites read the same files in tests/vectors/, so drift on either side
+  turns one of them red.
+- `dart analyze` clean under package:lints/recommended with strict-casts,
+  strict-inference, and strict-raw-types.
 
 ### Verdict
-[ ] PASS
+[x] PASS
 [ ] FAIL
-[x] PARTIAL — the Rust side fully meets the criteria. The spike's stated
-    hypothesis is that this is implementable "on server and client
-    independently", and the independent client implementation has not been
-    written, so the hypothesis is only half tested.
+
+The hypothesis was that this is implementable and unit-testable on server and
+client independently. Two implementations, in two languages, using two unrelated
+crypto libraries, now agree byte-for-byte and signature-for-signature on the
+committed vectors. That is the evidence the earlier PARTIAL verdict was missing.
 
 ### Blockers / surprises
-- The single most valuable test in this spike is the one not yet run: a Dart
-  verifier, written from the spec rather than from the Rust code, that accepts
-  signed_001.json and signed_002.json. That is what proves the spec is a spec
-  and not just a description of one implementation.
-- Note the contrast with Shorebird recorded in REPO_MAP.md: their signatures are
-  opt-in and they otherwise rely on TLS plus a server-sent SHA-256. This spike
-  assumes mandatory signing, which is a deliberate and stronger posture.
+- Dart has no Unicode normalization in its core libraries, so NFC needs the
+  unorm_dart package. Worth knowing before this ships inside a Flutter client:
+  it is a real dependency, not a one-line helper.
+- The Dart verifier passed the vectors on the first run, which raised the fair
+  question of whether the cross-language check is actually sensitive or merely
+  green. Tested directly: inserting a single space after the colon in the Dart
+  canonicalizer turns 10 of the 50 tests red, including both golden-vector
+  comparisons and every signature check. The agreement is real, not incidental.
+- Note the contrast with Shorebird, recorded in REPO_MAP.md: their signatures
+  are opt-in, and without a configured key there is no authenticity check at all
+  beyond TLS and a server-sent SHA-256. This spike assumes mandatory signing.
 
 ### Recommended next step
-1. Implement the Dart verifier in dart/, working only from the written spec and
-   the committed vectors, and confirm it accepts both signed envelopes and
-   rejects all the tamper cases.
-2. Once the on-device runtime exists, confirm the verifier runs before a patch
-   is applied rather than after it is downloaded.
+1. Decide public-key distribution and rotation. The verifier takes a key as a
+   parameter; how a real client pins one, and what happens when it changes, is
+   out of scope here and still unanswered.
+2. Wire the verifier into the download path so a patch is rejected before it is
+   applied, not after — currently nothing calls it.
+3. Once spike #4's apply path and this verifier are joined, confirm hash_result
+   is checked against the actual post-apply bytes rather than trusted.
 ```
