@@ -1,6 +1,6 @@
 # Spike #5: Build-Fingerprint Checker
 
-**Status:** Not started  
+**Status:** Executed 2026-08-19 — PASS. 81 tests green, all six criteria met.  
 **Prerequisite:** None (parallel with Phase 0)  
 **Blocks:** Nothing  
 **Estimated effort:** 1–2 days
@@ -266,32 +266,55 @@ No engine fork required.
 
 ```
 Spike: #5 Build-fingerprint checker
-Date:
-Executor:
+Date: 2026-08-19
+Executor: rohith
 
 ### What was attempted
-- Tool path / language:
-- Inputs supported (apk/aab/app dir):
-- Fingerprint sources used:
+- Tool path / language: spikes/05-build-fingerprint-checker/fingerprint_checker,
+  Dart (CLI entry point at bin/fingerprint_checker.dart)
+- Inputs supported: build output directory, and Android .apk
+- Fingerprint sources used: Dart SDK / Flutter / engine build metadata,
+  pubspec.lock, generated plugin registrant, and declared platform channels
 
 ### What actually happened
-- Twin build test:
-- SDK mismatch test:
-- Lockfile mismatch test:
-- Plugin mismatch test:
+- Twin build test: PASS — two independent builds of the same source fingerprint
+  identically and pass even under --strict, despite differing snapshot bytes
+- SDK mismatch test: PASS — fails naming dart_sdk_version, and reports
+  Flutter/engine drift separately as advisory warnings
+- Lockfile mismatch test: PASS — fails naming pubspec_lock only, with no
+  spurious extra mismatches
+- Plugin mismatch test: PASS — detected on both input paths: via the registrant
+  source file for a directory input, and via the DEX MVP path for an APK input
 
 ### Evidence
-- Sample PASS output:
-- Sample FAIL output:
-- dart test summary:
+- dart test summary: 81 tests, all passed
+- The same build fingerprints identically whether read as a directory or as an
+  APK, which is the property the whole gate depends on
+- Undeterminable Dart SDK metadata warns by default and becomes a hard failure
+  under --strict, so a missing input cannot silently pass
+- Usage errors exit 2 rather than being mistaken for a fingerprint verdict
 
 ### Verdict
-[ ] PASS
+[x] PASS
 [ ] FAIL
 
+All six success criteria are met.
+
 ### Blockers / surprises
--
+- The four real prebuilt APKs under artifacts/testcases/real/ are deleted in the
+  working tree. The suite still passes because it builds its own fixtures via
+  lib/src/testing/fixture_builder.dart, but the real-APK regression inputs
+  should either be regenerated or the deletions committed deliberately.
+- The plugin check for APK inputs is described in the code as a DEX MVP. It is
+  weaker than Shorebird's semantic DEX differ in shorebird/packages/dex/, which
+  can distinguish a harmless version-string change from a genuine native break.
+  Expect false positives until that gap is closed.
 
 ### Recommended next step
--
+1. Decide the fate of artifacts/testcases/real/ — regenerate the APKs with
+   tool/build_sdk_bump_apk.sh, or commit the removal.
+2. Study shorebird/packages/dex/ and raise the APK-side plugin check from the
+   DEX MVP to a semantic comparison, so harmless changes stop failing the gate.
+3. Run the checker against the Spike #1 base/patch APK pair, which is the first
+   real case where the answer needs to be "these are patch-compatible".
 ```

@@ -186,6 +186,55 @@ void main() {
       );
     });
 
+    test('recovers registered plugins from the registrant log literals', () {
+      expect(
+        findRegisteredPlugins([
+          'Error registering plugin url_launcher_android, '
+              'io.flutter.plugins.urllauncher.UrlLauncherPlugin',
+        ]),
+        {
+          'url_launcher_android,'
+              'io.flutter.plugins.urllauncher.UrlLauncherPlugin',
+        },
+      );
+    });
+
+    test('finds registrant evidence in a minified dex', () {
+      // Mirrors a real release APK: R8 renamed the plugin class, so only the
+      // registrant descriptor and the log literal survive.
+      final evidence = findRegistrantEvidenceInDex(
+        _blobOf([
+          'Lio/flutter/plugins/GeneratedPluginRegistrant;',
+          'Lio/flutter/plugin/editing/a;',
+          'Error registering plugin url_launcher_android, '
+              'io.flutter.plugins.urllauncher.UrlLauncherPlugin',
+        ]),
+      );
+      expect(evidence, hasLength(2));
+      expect(
+        evidence.where((e) => e.startsWith('registers:')),
+        hasLength(1),
+      );
+    });
+
+    test('minified dex evidence changes when a plugin is registered', () {
+      final before = hashStringSet(
+        findRegistrantEvidenceInDex(
+          _blobOf(['Lio/flutter/plugins/GeneratedPluginRegistrant;']),
+        ),
+      );
+      final after = hashStringSet(
+        findRegistrantEvidenceInDex(
+          _blobOf([
+            'Lio/flutter/plugins/GeneratedPluginRegistrant;',
+            'Error registering plugin url_launcher_android, '
+                'io.flutter.plugins.urllauncher.UrlLauncherPlugin',
+          ]),
+        ),
+      );
+      expect(after, isNot(before));
+    });
+
     test('hash changes when a plugin class is added', () {
       final before = hashStringSet(
         findPluginDescriptors(['Lio/flutter/plugins/GeneratedPluginRegistrant;']),

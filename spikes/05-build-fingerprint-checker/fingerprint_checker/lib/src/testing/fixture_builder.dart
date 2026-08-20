@@ -42,6 +42,12 @@ class FixturePlugin {
     );
   }
 
+  /// The pigeon channel a modern plugin registers on the native side.
+  String get pigeonChannel {
+    final api = javaClass.split('.').last.replaceAll('Plugin', 'Api');
+    return 'dev.flutter.pigeon.$package.$api.doThing';
+  }
+
   final String package;
   final String dexDescriptor;
   final String javaClass;
@@ -58,6 +64,7 @@ class FixtureSpec {
     this.extraLockEntries = const {},
     this.plugins = const [],
     this.snapshotNonce = 'build-0001',
+    this.minifiedDex = true,
   });
 
   final String dartVersion;
@@ -68,6 +75,11 @@ class FixtureSpec {
   final Map<String, String> extraLockEntries;
 
   final List<FixturePlugin> plugins;
+
+  /// Mirrors a real `flutter build apk --release`, where R8 renames plugin
+  /// classes so only the registrant's log literals name them. Set false to
+  /// mimic an unminified build that still carries `*Plugin;` descriptors.
+  final bool minifiedDex;
 
   /// Stand-in for recompiled Dart code: changes the snapshot bytes without
   /// changing any channel name, exactly like an ordinary patch build.
@@ -80,6 +92,7 @@ class FixtureSpec {
     Map<String, String>? extraLockEntries,
     List<FixturePlugin>? plugins,
     String? snapshotNonce,
+    bool? minifiedDex,
   }) => FixtureSpec(
     dartVersion: dartVersion ?? this.dartVersion,
     flutterVersion: flutterVersion ?? this.flutterVersion,
@@ -87,6 +100,7 @@ class FixtureSpec {
     extraLockEntries: extraLockEntries ?? this.extraLockEntries,
     plugins: plugins ?? this.plugins,
     snapshotNonce: snapshotNonce ?? this.snapshotNonce,
+    minifiedDex: minifiedDex ?? this.minifiedDex,
   );
 }
 
@@ -215,10 +229,12 @@ Directory buildFixture({
 
   final libDir = Directory(p.join(payload.path, 'lib', 'arm64-v8a'))
     ..createSync(recursive: true);
+  // The plugin's Dart-side channel is deliberately absent: as observed in a
+  // real build, adding a dependency the app never imports leaves the AOT
+  // snapshot's channel set untouched, so the dex scan has to carry the signal.
   File(p.join(libDir.path, 'libapp.so')).writeAsBytesSync(
     _binaryWithStrings([
       ..._frameworkChannels,
-      ...spec.plugins.map((plugin) => plugin.channel),
       ..._decoyStrings,
       'dart-snapshot-${spec.snapshotNonce}',
     ], seed: spec.snapshotNonce.hashCode),
@@ -230,7 +246,12 @@ Directory buildFixture({
   File(p.join(payload.path, 'classes.dex')).writeAsBytesSync(
     _binaryWithStrings([
       ..._baseDexDescriptors,
-      ...spec.plugins.map((plugin) => plugin.dexDescriptor),
+      ..._frameworkChannels,
+      for (final plugin in spec.plugins) ...[
+        'Error registering plugin ${plugin.package}, ${plugin.javaClass}',
+        plugin.pigeonChannel,
+        if (!spec.minifiedDex) plugin.dexDescriptor,
+      ],
     ], seed: 42),
   );
 

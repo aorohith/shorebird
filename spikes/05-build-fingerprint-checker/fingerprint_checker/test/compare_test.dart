@@ -78,6 +78,23 @@ void main() {
       expect(result.mismatches, hasLength(2));
     });
 
+    test('platform channel change alone fails on platform_channels', () {
+      final result = compareFingerprints(
+        _fingerprint(label: 'baseline'),
+        _fingerprint(label: 'candidate', platformChannels: 'channels-hash-2'),
+      );
+      expect(result.mismatches.map((m) => m.field), ['platform_channels']);
+      expect(result.mismatches.single.kind, FindingKind.valueDiffers);
+    });
+
+    test('plugin registrant change alone fails on plugin_registrant', () {
+      final result = compareFingerprints(
+        _fingerprint(label: 'baseline'),
+        _fingerprint(label: 'candidate', pluginRegistrant: 'registrant-hash-2'),
+      );
+      expect(result.mismatches.map((m) => m.field), ['plugin_registrant']);
+    });
+
     test('reports every mismatched field, not just the first', () {
       final result = compareFingerprints(
         _fingerprint(label: 'baseline'),

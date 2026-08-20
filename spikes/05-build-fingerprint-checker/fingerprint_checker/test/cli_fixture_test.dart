@@ -169,8 +169,9 @@ void main() {
         asApk: true,
         extraArgs: ['--verbose'],
       );
-      expect(result.out, contains('plugin class descriptors in dex'));
-      expect(result.out, contains('lib/arm64-v8a/libapp.so'));
+      expect(result.out, contains('0 registered plugin(s)'));
+      expect(result.out, contains('1 registered plugin(s)'));
+      expect(result.out, contains('lib/arm64-v8a/libapp.so, classes.dex'));
     });
 
     test('--json reports machine-readable mismatch fields', () {

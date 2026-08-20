@@ -79,23 +79,39 @@ Set<String> findChannelNamesInBinary(
   List<String> patterns = defaultChannelPatterns,
 }) => findChannelNames(extractAsciiStrings(bytes), patterns: patterns);
 
+/// Compiled Android bytecode, which holds the native half of every channel.
+List<File> findDexFiles(Directory root) => listFiles(root)
+    .where((f) => RegExp(r'^classes\d*\.dex$').hasMatch(p.basename(f.path)))
+    .toList();
+
 /// Result of scanning one artifact for channels.
 typedef ChannelScan = ({String hash, Set<String> channels, String source});
 
-/// Scans [root] for the snapshot binary and hashes the channel names in it.
+/// Hashes every channel name reachable in [root].
+///
+/// Both halves of a channel are scanned: the AOT snapshot (the Dart side) and
+/// `classes*.dex` (the native side). Scanning only the snapshot misses plugins
+/// whose Dart entry points were tree-shaken out because the app never calls
+/// them — their native handlers still ship, and still change the app's channel
+/// surface.
 ChannelScan? scanPlatformChannels(
   Directory root, {
   List<String> patterns = defaultChannelPatterns,
 }) {
-  final binary = findSnapshotBinary(root);
-  if (binary == null) return null;
-  final channels = findChannelNamesInBinary(
-    binary.readAsBytesSync(),
-    patterns: patterns,
-  );
+  final sources = <File>[?findSnapshotBinary(root), ...findDexFiles(root)];
+  if (sources.isEmpty) return null;
+
+  final channels = <String>{};
+  for (final file in sources) {
+    channels.addAll(
+      findChannelNamesInBinary(file.readAsBytesSync(), patterns: patterns),
+    );
+  }
   return (
     hash: hashStringSet(channels),
     channels: channels,
-    source: p.relative(binary.path, from: root.path),
+    source: sources
+        .map((f) => p.relative(f.path, from: root.path))
+        .join(', '),
   );
 }
