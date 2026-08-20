@@ -1,0 +1,9 @@
+# Spike #3 local ignores
+harness/ios_baseline_app/build/
+harness/ios_baseline_app/.dart_tool/
+harness/ios_baseline_app/.flutter-plugins-dependencies
+dart-sdk-fork/sdk/
+dart-sdk-fork/.gclient*
+artifacts/*.dill
+artifacts/*.bytecode
+!artifacts/*.md

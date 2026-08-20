@@ -1,10 +1,11 @@
 # Spike #3: iOS Interpreter Feasibility
 
-**Status:** Not started  
-**Prerequisite:** Spike #2 report-back  
+**Status:** In progress — prep / **blocked on physical device** (also: disk ~23 GiB free, no depot_tools/ninja; custom SDK build not started)  
+**Prerequisite:** Spike #2 report-back *(explicitly waived for this session start — risk accepted)*  
 **Blocks:** Phase 0 exit / any iOS timeline commitment  
 **Estimated effort:** 1–2 weeks time-boxed R&D  
-**Risk level:** Highest — Shorebird's solution is closed-source
+**Risk level:** Highest — Shorebird's solution is closed-source  
+**Track chosen:** **A** (Dart embedder harness) — see `notes/track-choice.md`
 
 ---
 
@@ -229,36 +230,55 @@ Consult actual Dart embedding API for your SDK revision — names and supported 
 
 ```
 Spike: #3 iOS interpreter feasibility
-Date:
-Executor:
-Time-box end date:
-Track chosen (A/B):
+Date: 2026-07-25
+Executor: Cursor agent (prep session)
+Time-box end date: TBD (Day 10 clock not started for SDK rebuild — prep only)
+Track chosen (A/B): A (Dart embedder harness)
 
 ### What was attempted
-- Device model / iOS version:
-- Dart SDK revision:
-- Build flags:
-- Boundary call mechanism:
+- Device model / iOS version: NONE connected (simulators iOS 26.4.1 available — insufficient for W^X)
+- Dart SDK revision: stock 3.9.2 / a29e08c72e2ce21813c1edf50cbcdfcac7a7acdd (Flutter 3.35.4)
+- Build flags: stock Flutter iOS --release --no-codesign; host dart2bytecode (dyn modules OFF in stock VM)
+- Boundary call mechanism: NOT exercised — harness/main.mm is sketch only
 
 ### What actually happened
-- AOT → interpreted call:
-- Interpreted → AOT callback:
-- GC between calls:
-- Crashes / Apple errors (paste):
+- AOT → interpreted call: NOT ATTEMPTED (blocked: no custom SDK with DART_DYNAMIC_MODULES; no device)
+- Interpreted → AOT callback: NOT ATTEMPTED
+- GC between calls: NOT ATTEMPTED
+- Crashes / Apple errors (paste): n/a
+- Baseline: stock Flutter iOS release build SUCCEEDED; App.framework/App is Mach-O arm64 AOT dylib (3.3MB)
+- Host smoke: dart2bytecode → artifacts/interp_lib.bytecode OK; dart --interpreter FAIL ("dynamic modules are disabled")
+- Signing: Apple Development identity present (team 2L58PD84S5); deploy untested without device
 
 ### Evidence
 - artifacts/ paths:
-- Xcode crash logs:
-- Relevant stdout:
+  - artifacts/baseline.md
+  - artifacts/research-notes.md
+  - artifacts/interp_lib.bytecode
+  - artifacts/aot_main.dill
+  - harness/ios_baseline_app/build/ios/iphoneos/Runner.app (release, unsigned)
+  - harness/main.mm, harness/dart/*.dart
+  - notes/track-choice.md, notes/next-commands.md
+- Xcode crash logs: none
+- Relevant stdout: see baseline.md / research-notes.md
 
 ### Verdict
 [ ] PASS — all success criteria
 [ ] FAIL — iOS timeline not viable
 [ ] INCONCLUSIVE — time-box hit
+[x] STARTED-PREP / BLOCKED — success criteria not runnable yet (no physical device; SDK rebuild deferred)
+
+Kill criteria: still in force — do not skip. Day-3 "cannot build AOT+interp same process" clock starts when SDK build is attempted, not during this prep session.
 
 ### Blockers / surprises
--
+- No physical iPhone/iPad connected → BLOCKS criteria 1–4
+- ~23 GiB free disk → unsafe for full Dart SDK gclient+out without freeing space first
+- ninja / depot_tools missing
+- Stock Dart ships dart2bytecode + Dart_Load*FromBytecode APIs but prebuilt VM has DART_DYNAMIC_MODULES disabled
+- Started despite Spike #1/#2 incomplete (user-explicit) — sequencing risk only
 
 ### Recommended next step
--
+1. Plug in physical iOS device; confirm in `xcrun xctrace list devices`
+2. Free ≥40 GiB disk; install depot_tools + ninja
+3. Follow notes/next-commands.md — checkout Dart @ 3.9.2 pin into dart-sdk-fork/, build with DART_DYNAMIC_MODULES, then link harness/main.mm and device-deploy
 ```
