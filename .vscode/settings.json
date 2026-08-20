@@ -1,0 +1,17 @@
+{
+  "dart.analysisExcludedFolders": [
+    "engine",
+    "shorebird",
+    "updater"
+  ],
+  "search.exclude": {
+    "**/engine/**": true,
+    "**/shorebird/**": true,
+    "**/updater/**": true
+  },
+  "files.watcherExclude": {
+    "**/engine/**": true,
+    "**/shorebird/**": true,
+    "**/updater/**": true
+  }
+}

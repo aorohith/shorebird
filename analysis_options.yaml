@@ -1,0 +1,7 @@
+# Workspace-level analyzer exclusions for incomplete reference clones.
+# Spikes under spikes/ keep their own package analysis_options and are not excluded.
+analyzer:
+  exclude:
+    - engine/**
+    - shorebird/**
+    - updater/**

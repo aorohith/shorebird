@@ -1,4 +1,8 @@
+# Provenance for Spike #1 artifacts. Verify with: shasum -c SHA256SUMS.txt
+# The two .so files are tracked in git; they are the evidence Spike #4 diffs against.
+# The two .apk files are NOT tracked (see root .gitignore) — regenerate them with
+# tool/build_apks.sh, then re-check these hashes to confirm a reproducible build.
 b6af43fdaf641649dac11e72078d16c990d1f5a3508198cb3ed1787e768b2e79  libapp_base.so
 384791a69efb8b2ee82367210f24ad6f36a6c883bc3a7b36b3f812095d7aa6a3  libapp_patch.so
-5958b396243d8c71f6fa98e34c76494d09e0a0248a6252a6df3f992916cdde11  app-base-release.apk
-adab345edc66ec8207c984bfbfe18d64baeaa83fecc92d0f96f949da53d064a4  app-patch-release.apk
+30caf0b4132a3da7a8632a19b3bb5fa987c4aaa5c19f43a04868c1f881946d5b  app-base-release.apk
+6359473a55d8332fe86d13deb309c0bbbb9749f8ae60a05e004b5e1be46c1df0  app-patch-release.apk
