@@ -30,6 +30,7 @@ flowchart TD
 | 4 | [04-bidiff-pipeline](04-bidiff-pipeline/RUNBOOK.md) | nothing | #1–#6 |
 | 5 | [05-build-fingerprint-checker](05-build-fingerprint-checker/RUNBOOK.md) | nothing | #1–#6 |
 | 6 | [06-manifest-signing-spec](06-manifest-signing-spec/RUNBOOK.md) | nothing | #1–#6 |
+| — | [07-product-backend-plan](07-product-backend-plan/PLAN.md) | nothing (planning only) | anytime — does **not** replace #1–#3 |
 
 ### Gating rules
 
@@ -37,6 +38,7 @@ flowchart TD
 2. **Do not start #3** until #2 has a written report-back.
 3. **If #3 fails or stalls past its time-box**, stop and replan the iOS timeline. Do not commit to iOS linker/AOT-interpreter work (12–18 months per v3 roadmap) until #3 succeeds.
 4. **#4–#6 do not depend on spike outcomes** — start them anytime, but do not block Phase 0 on them.
+5. **#7 is planning only** — reading/writing the product+backend plan is fine anytime; do **not** implement a control plane until #1 has an on-device pass (prefer #1+#2). #7 does not unblock iOS linker or billing.
 
 ### Report-back cadence
 
@@ -54,6 +56,7 @@ After **each** spike, fill in the **Report back** section at the bottom of that 
 | 4 | [04-bidiff-pipeline/](04-bidiff-pipeline/) | bidiff → zstd → bipatch round-trips byte-for-byte to the newer file. |
 | 5 | [05-build-fingerprint-checker/](05-build-fingerprint-checker/) | Two Flutter build outputs can be compared on SDK version, lockfile, channels, and plugin registrant to gate patch eligibility. |
 | 6 | [06-manifest-signing-spec/](06-manifest-signing-spec/) | Ed25519 signing over a canonical JSON manifest is implementable and unit-testable on server and client independently. |
+| 7 | [07-product-backend-plan/](07-product-backend-plan/) | **Planning only — not an execution spike.** Product + backend MVP plan (CLI, API, storage, signing, phases). Does **not** unblock iOS linker or billing; does **not** authorize building a control plane until #1 (prefer #1+#2) device gates pass. See [PLAN.md](07-product-backend-plan/PLAN.md). |
 
 ---
 
@@ -64,8 +67,8 @@ Do **not** scope or start these until Phase 0 spikes (#1–#3) prove the client-
 | Area | Why wait |
 |------|----------|
 | **iOS linker / AOT–interpreter mixing** | 12–18 months of specialist work; closed-source in Shorebird (`aot-tools.dill`). Only replan after spike #3 succeeds. |
-| **Backend / control plane** | Serving patches for an app that cannot boot is wasted work. |
-| **Billing, dashboard, multi-tenancy** | Phase 2+; not now. |
+| **Backend / control plane (implementation)** | Serving patches for an app that cannot boot is wasted work. **Planning** is allowed ([07-product-backend-plan](07-product-backend-plan/PLAN.md)); **building** waits on #1 device pass. |
+| **Billing, dashboard, multi-tenancy** | Phase 2+; not now. Plan §7 Phase 2 only — no UI/billing work yet. |
 
 ---
 
