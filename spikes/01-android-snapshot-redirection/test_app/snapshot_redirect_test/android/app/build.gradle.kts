@@ -36,13 +36,26 @@ android {
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
 
-            // Spike-only. This affects the Android app manifest flag, not the
-            // Flutter build mode: `flutter build apk --release` still produces
-            // an AOT libapp.so and links the release libflutter.so, which is
-            // what the snapshot-redirection test actually exercises. It is on
-            // purely so the harness can use `adb shell run-as` to stage an
-            // alternate snapshot into internal storage.
-            isDebuggable = true
+            // Spike-only, and NOT harmless — see the note below before
+            // re-enabling it.
+            //
+            // The intent was to let the device harness use `adb shell run-as`
+            // to stage an alternate snapshot into internal storage, on the
+            // assumption that this only sets the Android manifest flag and
+            // leaves the Flutter build mode alone.
+            //
+            // That assumption is wrong on Flutter 3.35.4. With this flag on,
+            // `flutter build apk --release` produces an APK containing
+            // lib/<abi>/libflutter.so and NO libapp.so — there is no AOT
+            // snapshot in the APK at all, which is precisely the thing this
+            // spike exists to redirect. Verified 2026-08-20 by building the
+            // same source with and without the line.
+            //
+            // tool/build_apks.sh now fails loudly rather than producing an
+            // empty artifact, so this cannot silently invalidate a run again.
+            // Decide how the harness stages files before turning it back on;
+            // options are listed in RUNBOOK.md.
+            // isDebuggable = true
         }
     }
 }

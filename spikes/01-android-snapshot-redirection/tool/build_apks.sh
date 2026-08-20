@@ -42,6 +42,22 @@ build_one() {
   elapsed=$(( $(date +%s) - start ))
   cp "$APP/build/app/outputs/flutter-apk/app-release.apk" "$ARTIFACTS/app-$lower-release.apk"
   rm -f "$ARTIFACTS/libapp.so"
+
+  # Fail loudly if the APK carries no AOT snapshot. Setting isDebuggable on the
+  # release build type suppresses AOT compilation on Flutter 3.35.4, and the
+  # resulting APK has libflutter.so but no libapp.so. Without this check that
+  # produced an empty artifact and a run that looked like it had succeeded.
+  if ! unzip -Z1 "$APP/build/app/outputs/flutter-apk/app-release.apk" \
+      | grep -qx "lib/$ABI/libapp.so"; then
+    echo "FATAL: the release APK contains no lib/$ABI/libapp.so." >&2
+    echo "       Contents under lib/:" >&2
+    unzip -Z1 "$APP/build/app/outputs/flutter-apk/app-release.apk" \
+      | grep '^lib/' >&2 || true
+    echo "       Check that isDebuggable is not set on the release build" >&2
+    echo "       type in android/app/build.gradle.kts." >&2
+    exit 1
+  fi
+
   unzip -o -j "$APP/build/app/outputs/flutter-apk/app-release.apk" \
     "lib/$ABI/libapp.so" -d "$ARTIFACTS" > /dev/null
   mv "$ARTIFACTS/libapp.so" "$ARTIFACTS/libapp_$lower.so"

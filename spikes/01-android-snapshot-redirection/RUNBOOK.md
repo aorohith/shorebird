@@ -241,6 +241,53 @@ C++ hook reading the property in `MaybeRedirectApplicationLibraryPath` instead o
 - `.so` built with different engine/Dart version than embedded `libflutter.so`
 - Redirect applied **after** `VMSnapshotFromSettings` already ran (too late)
 - File permissions — app cannot read pushed `.so`
+- **`isDebuggable` on the release build type — found the hard way, see below**
+
+---
+
+## Finding: `isDebuggable = true` silently removes the AOT snapshot
+
+**Discovered 2026-08-20 while building variants for spike #4. Not yet reflected in a device
+run, because no device run has happened.**
+
+`android/app/build.gradle.kts` carried `isDebuggable = true` on the `release` build type, so
+the harness could use `adb shell run-as` to stage an alternate snapshot into internal storage.
+The comment next to it asserted this was safe — that it set only the Android manifest flag and
+left the Flutter build mode alone.
+
+That is false on Flutter 3.35.4. Building the same source twice, with and without the line:
+
+| `isDebuggable` | APK contents under `lib/arm64-v8a/` |
+|---|---|
+| `true` | `libflutter.so` only — **no `libapp.so`** |
+| absent | `libapp.so` and `libflutter.so` |
+
+With the flag on there is no AOT snapshot in the APK at all, which is the exact artifact this
+spike exists to redirect. A device run under that configuration would have been measuring
+nothing, and the failure is silent: the APK builds, installs, and launches.
+
+The tracked `libapp_base.so` and `libapp_patch.so` in `artifacts/` predate the flag and are
+genuine AOT snapshots, so spike #4's measurements against them stand.
+
+**What changed in response:**
+
+- The line is commented out, with the real behaviour recorded next to it.
+- `tool/build_apks.sh` now checks the APK for `lib/<abi>/libapp.so` and fails loudly with the
+  archive listing if it is missing, so this cannot silently invalidate a run again.
+
+**Still open — decide before the device run.** `adb shell run-as` needs a debuggable app, and
+debuggable costs the AOT snapshot, so the original staging plan cannot work as written. Some
+options, none yet tested:
+
+1. Stage the alternate snapshot to a world-readable path (`/data/local/tmp`) via `adb push`
+   and have the engine hook read it from there. Simplest, but does not exercise the real
+   internal-storage path a shipping updater would use.
+2. Have the app itself copy the snapshot into its own storage on first launch, from a location
+   `adb push` can write. Keeps the app non-debuggable and exercises the real path.
+3. Use a rooted device or an emulator image with `adb root`, where `adb push` can write
+   directly into app-internal storage.
+
+Option 2 is closest to production behaviour and is the recommended default.
 
 ---
 
