@@ -48,15 +48,32 @@ After **each** spike, fill in the **Report back** section at the bottom of that 
 
 ## Index
 
-| # | Directory | Hypothesis |
-|---|-----------|------------|
-| 1 | [01-android-snapshot-redirection/](01-android-snapshot-redirection/) | Engine can boot from an alternate `libapp.so` path by rewriting `Settings::application_library_path` before snapshot resolution. |
-| 2 | [02-boot-canary-crash-rollback/](02-boot-canary-crash-rollback/) | A disk breadcrumb written before patch load and cleared only after VM boot success enables crash detection and fallback to the bundled snapshot. |
-| 3 | [03-ios-interpreter-feasibility/](03-ios-interpreter-feasibility/) | AOT ↔ interpreted Dart calls work on a physical iOS device with GC between them — the unknown that gates all iOS timeline promises. |
-| 4 | [04-bidiff-pipeline/](04-bidiff-pipeline/) | bidiff → zstd → bipatch round-trips byte-for-byte to the newer file. |
-| 5 | [05-build-fingerprint-checker/](05-build-fingerprint-checker/) | Two Flutter build outputs can be compared on SDK version, lockfile, channels, and plugin registrant to gate patch eligibility. |
-| 6 | [06-manifest-signing-spec/](06-manifest-signing-spec/) | Ed25519 signing over a canonical JSON manifest is implementable and unit-testable on server and client independently. |
-| 7 | [07-product-backend-plan/](07-product-backend-plan/) | **Planning only — not an execution spike.** Product + backend MVP plan (CLI, API, storage, signing, phases). Does **not** unblock iOS linker or billing; does **not** authorize building a control plane until #1 (prefer #1+#2) device gates pass. See [PLAN.md](07-product-backend-plan/PLAN.md). |
+| # | Directory | Status | Hypothesis |
+|---|-----------|--------|------------|
+| 1 | [01-android-snapshot-redirection/](01-android-snapshot-redirection/) | **In progress** — needs a device | Engine can boot from an alternate `libapp.so` path by rewriting `Settings::application_library_path` before snapshot resolution. |
+| 2 | [02-boot-canary-crash-rollback/](02-boot-canary-crash-rollback/) | **Partial** — logic proven, 41 tests | A disk breadcrumb written before patch load and cleared only after VM boot success enables crash detection and fallback to the bundled snapshot. |
+| 3 | [03-ios-interpreter-feasibility/](03-ios-interpreter-feasibility/) | **Blocked** — no device, no disk | AOT ↔ interpreted Dart calls work on a physical iOS device with GC between them — the unknown that gates all iOS timeline promises. |
+| 4 | [04-bidiff-pipeline/](04-bidiff-pipeline/) | **PASS** — 6 tests + real `.so` | bidiff → zstd → bipatch round-trips byte-for-byte to the newer file. |
+| 5 | [05-build-fingerprint-checker/](05-build-fingerprint-checker/) | **PASS** — 81 tests | Two Flutter build outputs can be compared on SDK version, lockfile, channels, and plugin registrant to gate patch eligibility. |
+| 6 | [06-manifest-signing-spec/](06-manifest-signing-spec/) | **PASS** — 62 Rust + 50 Dart | Ed25519 signing over a canonical JSON manifest is implementable and unit-testable on server and client independently. |
+| 7 | [07-product-backend-plan/](07-product-backend-plan/) | Planning only | **Planning only — not an execution spike.** Product + backend MVP plan (CLI, API, storage, signing, phases). Does **not** unblock iOS linker or billing; does **not** authorize building a control plane until #1 (prefer #1+#2) device gates pass. See [PLAN.md](07-product-backend-plan/PLAN.md). |
+
+---
+
+## Running what can be run today
+
+Spikes #2, #4, #5, and #6 need nothing but a laptop:
+
+```bash
+./run_all_tests.sh
+```
+
+That runs 4 suites plus the real `libapp.so` round-trip. It needs `cargo` and `dart` on PATH;
+if `cargo` is missing, install it with `rustup` and re-open the shell.
+
+Spikes #1 and #3 are deliberately excluded — they need a physical Android device and a
+physical iPhone respectively, plus a custom engine build. Their procedures are in their own
+runbooks.
 
 ---
 
