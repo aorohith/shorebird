@@ -1,0 +1,132 @@
+From 98c9c9783a137fe30384809286e2caa48c5e081b Mon Sep 17 00:00:00 2001
+From: OTA Spike <spike@ota.local>
+Date: Fri, 24 Jul 2026 23:20:36 +0530
+Subject: [PATCH] [spike] Android: redirect application_library_path to an
+ alternate libapp.so
+
+Adds a release-only hook to the Android embedder that replaces
+Settings::application_library_path with an alternate libapp.so path before the
+Shell -- and therefore DartSnapshot::VMSnapshotFromSettings -- is created from
+those settings.
+
+This is the minimal engine integration behind an OTA / code-push mechanism and
+mirrors the non-interpreter branch of Shorebird's ConfigureShorebird():
+
+    settings.application_library_path.clear();
+    settings.application_library_path.emplace_back(active_path);
+
+The alternate path comes from the OTA_SNAPSHOT_PATH environment variable, set
+via android.system.Os.setenv() from the embedding Activity before FlutterLoader
+initialisation, or failing that from the debug.ota.snapshot_path Android system
+property.
+
+No symbol names and no snapshot formats change. The only mutation is to
+application_library_path.
+---
+ .../shell/platform/android/flutter_main.cc    | 76 +++++++++++++++++++
+ 1 file changed, 76 insertions(+)
+
+diff --git a/engine/src/flutter/shell/platform/android/flutter_main.cc b/engine/src/flutter/shell/platform/android/flutter_main.cc
+index 96e9d78..34edd91 100644
+--- a/engine/src/flutter/shell/platform/android/flutter_main.cc
++++ b/engine/src/flutter/shell/platform/android/flutter_main.cc
+@@ -6,6 +6,7 @@
+ 
+ #include <android/log.h>
+ #include <sys/system_properties.h>
++#include <cstdlib>
+ #include <cstring>
+ #include <optional>
+ #include <string>
+@@ -62,6 +63,72 @@ bool IsVivante() {
+ }
+ #endif  // FML_OS_ANDROID
+ 
++// --- OTA spike: alternate Dart snapshot redirection ------------------------
++//
++// Mirrors the non-interpreter (`#else`) branch of Shorebird's
++// `ConfigureShorebird()`: replace `Settings::application_library_path` with a
++// single alternate `libapp.so` *before* `DartSnapshot::VMSnapshotFromSettings`
++// resolves `kDartVmSnapshotData` / `kDartVmSnapshotInstructions` /
++// `kDartIsolateSnapshotData` / `kDartIsolateSnapshotInstructions` out of it.
++//
++// Nothing else about snapshot loading changes: no new symbol names, no
++// snapshot-format changes. `SearchMapping()` in runtime/dart_snapshot.cc
++// dlopen()s each entry of `application_library_path` in order and takes the
++// first one whose symbols resolve, so a single-entry list forces the
++// alternate library and makes a bad path a loud failure rather than a silent
++// fallback to the bundled snapshot.
++//
++// The alternate path is taken from whichever of these is set first:
++//   1. the `OTA_SNAPSHOT_PATH` environment variable, set from the embedding
++//      Activity via `android.system.Os.setenv()` before FlutterLoader
++//      initialisation, or
++//   2. the `debug.ota.snapshot_path` Android system property, settable with
++//      `adb shell setprop debug.ota.snapshot_path /path/to/libapp.so`.
++//
++// Release-only, matching Shorebird. Debug/JIT builds do not link an AOT
++// snapshot, so redirecting there would be meaningless.
++#if FLUTTER_RELEASE
++
++constexpr char kOtaSnapshotPathEnvVar[] = "OTA_SNAPSHOT_PATH";
++constexpr char kOtaSnapshotPathSysProp[] = "debug.ota.snapshot_path";
++
++std::string GetOtaSnapshotPath() {
++  const char* from_env = std::getenv(kOtaSnapshotPathEnvVar);
++  if (from_env != nullptr && from_env[0] != '\0') {
++    return std::string(from_env);
++  }
++  char prop_value[PROP_VALUE_MAX] = {0};
++  if (__system_property_get(kOtaSnapshotPathSysProp, prop_value) > 0) {
++    return std::string(prop_value);
++  }
++  return std::string();
++}
++
++void MaybeRedirectApplicationLibraryPath(Settings& settings) {
++  const std::string ota_path = GetOtaSnapshotPath();
++  if (ota_path.empty()) {
++    FML_LOG(INFO) << "OTA spike: no override set, using bundled libapp.so.";
++    return;
++  }
++  if (!fml::IsFile(ota_path)) {
++    FML_LOG(ERROR) << "OTA spike: override '" << ota_path
++                   << "' is not a readable file, ignoring it.";
++    return;
++  }
++  for (const std::string& original : settings.application_library_path) {
++    FML_LOG(INFO) << "OTA spike: original application_library_path entry: "
++                  << original;
++  }
++  FML_LOG(INFO) << "OTA spike: redirecting application_library_path to "
++                << ota_path;
++  settings.application_library_path.clear();
++  settings.application_library_path.emplace_back(ota_path);
++}
++
++#endif  // FLUTTER_RELEASE
++
++// --- end OTA spike ---------------------------------------------------------
++
+ }  // anonymous namespace
+ 
+ FlutterMain::FlutterMain(const flutter::Settings& settings,
+@@ -104,6 +171,15 @@ void FlutterMain::Init(JNIEnv* env,
+ 
+   auto settings = SettingsFromCommandLine(command_line);
+ 
++#if FLUTTER_RELEASE
++  // Same lifecycle window Shorebird uses for ConfigureShorebird(): after
++  // SettingsFromCommandLine() has populated application_library_path from the
++  // --aot-shared-library-name flags FlutterLoader passes, and long before the
++  // Shell (and thus DartSnapshot::VMSnapshotFromSettings) is built from these
++  // settings at the end of this function.
++  MaybeRedirectApplicationLibraryPath(settings);
++#endif  // FLUTTER_RELEASE
++
+   // Turn systracing on if ATrace_isEnabled is true and the user did not already
+   // request systracing
+   if (!settings.trace_systrace) {
+-- 
+2.50.1 (Apple Git-155)
+

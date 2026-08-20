@@ -35,6 +35,14 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+
+            // Spike-only. This affects the Android app manifest flag, not the
+            // Flutter build mode: `flutter build apk --release` still produces
+            // an AOT libapp.so and links the release libflutter.so, which is
+            // what the snapshot-redirection test actually exercises. It is on
+            // purely so the harness can use `adb shell run-as` to stage an
+            // alternate snapshot into internal storage.
+            isDebuggable = true
         }
     }
 }

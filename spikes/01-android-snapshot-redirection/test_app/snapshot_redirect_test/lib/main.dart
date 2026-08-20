@@ -7,6 +7,7 @@ import 'package:snapshot_redirect_test/build_marker.dart';
 const String kMarkerLogPrefix = 'OTA_SPIKE_MARKER=';
 
 void main() {
+  // ignore: avoid_print -- intentional: greppable in release logcat (tag `flutter`)
   print('$kMarkerLogPrefix$kBuildId');
   runApp(const SnapshotRedirectTestApp());
 }

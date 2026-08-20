@@ -28,7 +28,7 @@ constexpr char kOtaSnapshotPathEnvVar[] = "OTA_SNAPSHOT_PATH";
 constexpr char kOtaSnapshotPathSysProp[] = "debug.ota.snapshot_path";
 
 std::string GetOtaSnapshotPath() {
-  const char* from_env = getenv(kOtaSnapshotPathEnvVar);
+  const char* from_env = std::getenv(kOtaSnapshotPathEnvVar);
   if (from_env != nullptr && from_env[0] != '\0') {
     return std::string(from_env);
   }

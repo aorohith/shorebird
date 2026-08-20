@@ -1,6 +1,6 @@
 # Spike #1: Android Snapshot Redirection
 
-**Status:** Not started  
+**Status:** In progress — engine patch, test app, and base/patch `libapp.so` artifacts built. Device run and report-back still pending.  
 **Prerequisite:** None  
 **Blocks:** Spike #2, Spike #3  
 **Estimated effort:** 2–4 days (engine build + minimal test app)
