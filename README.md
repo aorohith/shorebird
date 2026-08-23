@@ -18,6 +18,9 @@ Each is an independent git clone, not tracked here (see `.gitignore`).
 | `shorebird/` | Dart | CLI — release/patch/preview, API client, diff gating |
 | `engine/` | C++ | Flutter engine fork: init hooks, snapshot redirection |
 
+[HANDOFF.md](HANDOFF.md) is the fastest way in: current status, what has been proven, the
+findings that change decisions, and what to do next.
+
 [REPO_MAP.md](REPO_MAP.md) is the full cross-repo analysis, including where the open-source
 boundary ends and the closed-source core begins. Read it before the spikes.
 
