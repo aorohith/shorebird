@@ -310,6 +310,11 @@ Builds on Spike #1 fork (Y/N): N — this is the host-side decision slice only.
 2. Call the decide.rs entry points from the engine hook, arm the breadcrumb
    immediately before the patched snapshot is loaded, and clear it from the
    Shell constructor.
-3. Re-run this section with a real forced crash (for example a Dart-side abort
+3. When the install path is wired up, re-hash the inflated snapshot and compare
+   against the manifest's hash_result before marking a patch Installed. Spike #4
+   showed that applying a patch to a wrong base of the same length succeeds with
+   silently corrupt output, so the apply step's success tells you nothing about
+   correctness. See ../04-bidiff-pipeline/tests/failure_modes.rs.
+4. Re-run this section with a real forced crash (for example a Dart-side abort
    during the first frame) and record which .so the recovery boot actually used.
 ```

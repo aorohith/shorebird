@@ -353,5 +353,10 @@ committed vectors. That is the evidence the earlier PARTIAL verdict was missing.
 2. Wire the verifier into the download path so a patch is rejected before it is
    applied, not after — currently nothing calls it.
 3. Once spike #4's apply path and this verifier are joined, confirm hash_result
-   is checked against the actual post-apply bytes rather than trusted.
+   is checked against the actual post-apply bytes rather than trusted. Spike #4
+   has since demonstrated why this is not optional: applying a patch to the
+   wrong base of the same length succeeds and returns silently corrupt output,
+   because bipatch has no record of which file a patch was built from. The
+   post-apply hash comparison is the only thing that catches it. See
+   ../04-bidiff-pipeline/tests/failure_modes.rs.
 ```

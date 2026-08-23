@@ -1,6 +1,6 @@
 # Spike #4: Binary-Diff Pipeline
 
-**Status:** Executed 2026-08-20 — PASS, all criteria. Patch-size scaling measured: 0.23% for a literal change, ~22% for real code. See [RESULTS.md](RESULTS.md)  
+**Status:** Executed 2026-08-23 — PASS, all criteria. 16 tests. Patch-size scaling measured and failure modes pinned. See [RESULTS.md](RESULTS.md)  
 **Prerequisite:** None (parallel with Phase 0)  
 **Blocks:** Nothing  
 **Estimated effort:** 0.5–1 day
@@ -216,7 +216,8 @@ Executor: rohith
 - Roundtrip synthetic: MATCH (see RESULTS.md for the full table)
 - Roundtrip libapp: MATCH — this closes the previously deferred criterion 3
 - Patch size vs newer file size: 6,430 bytes for a 2,818,992-byte libapp.so = 0.2281%
-- Test count / failures: 6 passed, 0 failed
+- Test count / failures: 16 passed, 0 failed (6 round-trip unit tests plus 10
+  failure-mode tests added 2026-08-23); clippy --all-targets clean
 
 ### Evidence
 - SHA-256 match output (real libapp pair):
@@ -272,6 +273,28 @@ patches are the special case, not the norm.
 - Building the variants surfaced a real defect in Spike #1's harness:
   `isDebuggable = true` on its release build type suppresses AOT compilation
   entirely, producing an APK with no libapp.so. Recorded in that spike's runbook.
+
+### Failure modes (added 2026-08-23)
+Ten tests in tests/failure_modes.rs pin what happens when a patch is not
+well-formed. Truncation, a single flipped bit, non-zstd bytes, and a zero-byte
+patch are all rejected. One case is not:
+
+  Applying a patch to the WRONG BASE succeeds, with silently corrupt output,
+  whenever the wrong base is the same length as the right one.
+
+bipatch is a stream of copy-and-add instructions against whatever bytes it is
+given. It has no record of which file it was built from and no checksum of its
+own, so it cannot detect this even in principle. The result is neither the
+intended output nor an error — on a device, an app snapshot that looks fine and
+gets executed.
+
+The post-apply SHA-256 comparison is therefore the only thing catching a
+mismatched base. It is load-bearing, not defence in depth. This is the concrete
+justification for hash_result being required in the spike #6 manifest, and any
+future code path that applies a patch without re-hashing is a bug.
+
+Also pinned: make_patch cannot diff from an empty base to a non-empty target
+(bidiff panics on the differ thread; contained as an error, not a crash).
 
 ### Recommended next step
 - Re-measure once there is a strategy for reducing snapshot layout churn.

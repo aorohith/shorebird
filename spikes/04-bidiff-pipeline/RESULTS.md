@@ -107,6 +107,54 @@ The script now registers every generated screen as a named route so the compiler
 them, and fails outright if two variants that should differ come out identical. Any future
 "patches are surprisingly small" result deserves the same suspicion.
 
+## Failure modes (added 2026-08-23)
+
+The six original tests all describe the happy path. `tests/failure_modes.rs` adds ten covering
+what happens when something is wrong, which is the case actually worth pinning down.
+
+| situation | result |
+|---|---|
+| truncated patch | rejected — incomplete zstd frame |
+| single flipped bit | rejected — bipatch magic mismatch |
+| arbitrary non-zstd bytes | rejected — bad frame descriptor |
+| zero-byte patch | rejected — not mistaken for "no changes" |
+| wrong base, different length | rejected, but only incidentally |
+| **wrong base, same length** | **succeeds, output silently corrupt** |
+
+### The one that matters
+
+Applying a patch against the wrong base does **not** fail, provided the wrong base happens to
+be the same length as the right one:
+
+```
+base:   "XXX quick brown fox jumps over the lazy dog"   (wrong)
+patch:  built for "the quick brown fox..." -> "...cat..."
+result: "XXX quick brown cat jumps over the lazy dog"   Ok(())
+```
+
+bipatch is a stream of copy-and-add instructions against whatever bytes it is handed. It has
+no record of which file it was built from and carries no checksum of its own, so it cannot
+detect this even in principle. The output is neither the intended result nor an error — on a
+device it would be an app snapshot that looks structurally fine and gets executed.
+
+**Consequence: the post-apply SHA-256 comparison is the only thing standing between a
+mismatched base and a corrupted app.** It is load-bearing, not defence in depth. This is why
+`hash_result` is a required field in the spike #6 manifest spec, and why Shorebird's
+`install_downloaded_patch` re-hashes the inflated output rather than trusting that the apply
+step succeeded. Any future code path that applies a patch and skips the hash check is a bug,
+however fast it looks.
+
+The length check is worth adding too, but as an early-exit optimisation rather than a safety
+mechanism — it catches the easy half of the problem and none of the hard half.
+
+### A known limitation
+
+`make_patch` cannot diff from an *empty* base to a non-empty target; bidiff's suffix-array
+partitioning panics on that input. Every other degenerate case works, including the reverse
+direction and two inputs with no common substring. The panic happens on the differ thread and
+surfaces as an error rather than a crashed process, so it is contained — but an empty base
+means the release artifact was missing, and the error text blames bidiff rather than saying so.
+
 ## Reproduce
 
 ```bash
